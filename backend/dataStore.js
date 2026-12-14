@@ -56,7 +56,22 @@ function makeLocal() {
 
 async function makeCloudAdapter() {
   const { Firestore } = require('@google-cloud/firestore');
-  const db = new Firestore({ projectId: config.firestoreProject || undefined });
+
+  // Support passing Firebase service-account JSON via env var (for Render / cloud hosts)
+  let firestoreOptions = { projectId: config.firestoreProject || undefined };
+  const saJson = process.env.FIREBASE_SERVICE_ACCOUNT;
+  console.log('[db] FIREBASE_SERVICE_ACCOUNT found:', !!saJson);
+  if (saJson) {
+    try {
+      const sa = JSON.parse(saJson);
+      firestoreOptions.credentials = { client_email: sa.client_email, private_key: sa.private_key };
+      firestoreOptions.projectId = sa.project_id || firestoreOptions.projectId;
+    } catch (e) {
+      throw new Error('FIREBASE_SERVICE_ACCOUNT env var is not valid JSON: ' + e.message);
+    }
+  }
+
+  const db = new Firestore(firestoreOptions);
   return {
     name: 'firestore',
     async all(name) { knownCollection(name); const snap = await db.collection(name).get(); return snap.docs.map((d) => ({ ...d.data(), id: d.id })); },
