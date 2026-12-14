@@ -18,3 +18,56 @@ app.use(require('cors')({
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
+}));
+
+app.use('/api/auth', authRoutes);
+app.use('/api/documents', documentRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/feedback', feedbackRoutes);
+app.use('/api/research', researchRoutes);
+
+app.get('/api/settings/ai', requireAuth, async (req, res) => {
+  const s = await dataStore.getAiSettings(req.user.id);
+  const resolved = resolveLlmConfig(s);
+  res.json({ settings: s, defaults: config.llm, resolved: { ...resolved, apiKey: resolved.apiKey ? '********' : '' } });
+});
+
+app.post('/api/settings/ai', requireAuth, async (req, res) => {
+  const s = await dataStore.saveAiSettings(req.user.id, req.body);
+  res.json({ ok: true, settings: s });
+});
+
+app.post('/api/settings/ai/test', requireAuth, async (req, res) => {
+  const body = { ...req.body };
+  if (body.apiKey === '********') { const s = await dataStore.getAiSettings(req.user.id); body.apiKey = s ? s.apiKey : ''; }
+  const result = await testConnection(body);
+  res.json(result);
+});
+
+app.get('/api/health', async (req, res) => {
+  const docs = await dataStore.all('documents');
+  res.json({ ok: true, cloud: config.cloud, llmEnabled: Boolean(config.llm.apiKey), model: config.llm.model, documents: docs.filter((d) => d.active !== false).length });
+});
+
+const frontendDir = path.join(__dirname, '..', 'frontend');
+app.use(express.static(frontendDir));
+app.get(/^\/(?!api\/).*/, (req, res) => { const idx = path.join(frontendDir, 'index.html'); if (fs.existsSync(idx)) return res.sendFile(idx); res.send('Frontend not found.'); });
+app.use('/api', (req, res) => res.status(404).json({ error: 'API route not found.' }));
+app.use((err, req, res, next) => { console.error('Unhandled error:', err); res.status(500).json({ error: 'Internal server error: ' + err.message }); });
+
+const config = require('./config');
+async function start() {
+  try {
+    const adapter = await dataStore.init();
+    const users = await dataStore.seedUsers();
+    console.log(`[db] mode: ${adapter.name} — seeded: ${users.length} users`);
+    const llm = config.llm;
+    const llmMode = llm.apiKey ? `LLM enabled: ${llm.baseUrl} / ${llm.model}` : 'LLM offline — running in keyword-extraction fallback mode';
+    console.log(`[llm] ${llmMode}`);
+    app.listen(config.port, () => {
+      console.log(`\nAssisAI running at http://localhost:${config.port}`);
+      console.log('Default logins: admin / admin123, employee / employee123\n');
+    });
+  } catch (err) { console.error('CRITICAL: App failed to start:', err); process.exit(1); }
+}
+start();
