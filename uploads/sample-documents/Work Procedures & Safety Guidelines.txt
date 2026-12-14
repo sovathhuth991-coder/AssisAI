@@ -1,0 +1,28 @@
+COMPANY WORK PROCEDURES AND SAFETY GUIDELINES
+Document O-108 - Version 2 - Effective 1 January 2026
+
+1. PURPOSE
+This document describes standard operating procedures for daily work and the safety rules that protect people in the workspace.
+
+2. START OF SHIFT PROCEDURE
+Every employee begins a shift by: clocking in at the time-clock system, checking the shift bulletin board for updates, and reporting any open issues from the previous shift to the shift lead.
+
+3. STANDARD OPERATING PROCEDURE FOR PROCESSING ORDERS
+- Step 1: Verify the order is valid and the customer account is in good standing.
+- Step 2: Confirm inventory availability in the system before acceptance.
+- Step 3: Process the payment through the approved payment gateway only.
+- Step 4: Record the transaction and confirm delivery scheduling.
+- Step 5: Flag any exceptions to the supervisor for review.
+
+4. SAFETY GUIDELINES
+4.1 Personal Protective Equipment
+Employees working in the warehouse area must wear safety footwear and high-visibility vests at all times.
+4.2 Reporting a Hazard
+Any hazard must be reported to the safety officer on the same day, using the hazard report form in the safety office.
+4.3 Emergency Evacuation
+In case of fire or emergency, employees must follow the posted evacuation routes to the designated assembly point at the front of the building. The assembly point is used for a headcount.
+4.4 Lifting and Manual Handling
+Do not lift more than 25 kg alone. Items heavier than 25 kg must be lifted as a team or moved with a pallet jack.
+
+5. WORKPLACE BEHAVIOR
+All employees are required to remain at their post during working hours. Leaving the workspace without notifying the supervisor is a breach of this guideline.

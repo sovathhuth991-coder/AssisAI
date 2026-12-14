@@ -1,0 +1,19 @@
+{
+  "name": "assisai",
+  "version": "1.0.0",
+  "description": "AssisAI - AI-powered business document assistant: upload company documents, ask questions, run research briefings, get grounded answers with source references, and collect feedback.",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node backend/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mammoth": "^1.8.0",
+    "multer": "^1.4.5-lts.1",
+    "pdf-parse": "^1.1.1"
+  }
+}
