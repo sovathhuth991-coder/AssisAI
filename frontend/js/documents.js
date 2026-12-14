@@ -125,7 +125,10 @@
       status.innerHTML = '';
 
       try {
-        const res = await fetch('/api/documents/upload', {
+        const API_BASE = window.location.hostname.includes('firebase')
+        ? 'https://assisai-backend.onrender.com'
+        : '';
+      const res = await fetch(`${API_BASE}/api/documents/upload`, {
           method: 'POST',
           headers: { 'X-Session-Token': API.token },
           body: payload,
