@@ -1,0 +1,19 @@
+{
+  "hosting": {
+    "public": "frontend",
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "assisai-backend",
+          "region": "us-central1"
+        }
+      }
+    ],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}
