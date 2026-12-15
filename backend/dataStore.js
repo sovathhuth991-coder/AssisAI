@@ -72,11 +72,13 @@ async function makeCloudAdapter() {
   }
 
   const db = new Firestore(firestoreOptions);
+  // Firestore rejects undefined values; drop them instead of erroring.
+  const SET_OPTS = { ignoreUndefinedProperties: true };
   return {
     name: 'firestore',
     async all(name) { knownCollection(name); const snap = await db.collection(name).get(); return snap.docs.map((d) => ({ ...d.data(), id: d.id })); },
-    async insert(name, item) { knownCollection(name); const { id, ...data } = item; await db.collection(name).doc(id).set(data); return { id, ...data }; },
-    async update(name, id, patch) { knownCollection(name); const ref = db.collection(name).doc(id); await ref.set(patch, { merge: true }); const snap = await ref.get(); return snap.exists ? { ...snap.data(), id: snap.id } : null; },
+    async insert(name, item) { knownCollection(name); const { id, ...data } = item; await db.collection(name).doc(id).set(data, SET_OPTS); return { id, ...data }; },
+    async update(name, id, patch) { knownCollection(name); const ref = db.collection(name).doc(id); await ref.set(patch, { merge: true, ignoreUndefinedProperties: true }); const snap = await ref.get(); return snap.exists ? { ...snap.data(), id: snap.id } : null; },
     async remove(name, id) { knownCollection(name); const ref = db.collection(name).doc(id); const snap = await ref.get(); if (!snap.exists) return false; await ref.delete(); return true; },
     async removeWhere(name, predicate) { knownCollection(name); const items = await this.all(name); const doomed = items.filter((x) => predicate(x)); if (doomed.length === 0) return 0; const batch = db.batch(); for (const item of doomed) batch.delete(db.collection(name).doc(item.id)); await batch.commit(); return doomed.length; },
   };

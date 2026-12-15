@@ -45,7 +45,7 @@ async function processDocument(fileBuffer, fileName, docMeta) {
       });
     }
 
-    return { chunksCreated: chunks.length, pages };
+    return { chunksCreated: chunks.length, pages: pages ?? null };
   } finally {
     try {
       fs.unlinkSync(tmpPath);
