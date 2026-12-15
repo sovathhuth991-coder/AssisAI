@@ -10,7 +10,10 @@ services:
         value: "true"
       - key: FIRESTORE_PROJECT
         value: assisai-86a23
-      - key: GCS_BUCKET
-        value: "assisai-86a23.appspot.com"
       - key: PORT
         value: "8080"
+      # GCS is optional. If a bucket is configured, uploaded files are
+      # stored in GCS; otherwise they fall back to Firestore (files up to
+      # 700 KB, no billing account required). To enable GCS, add:
+      #   - key: GCS_BUCKET
+      #     value: "your-bucket-name"

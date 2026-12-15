@@ -112,6 +112,91 @@ function makeGcs() {
   };
 }
 
+function streamToBuffer(stream) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    stream.on('data', (c) => chunks.push(c));
+    stream.on('end', () => resolve(Buffer.concat(chunks)));
+    stream.on('error', reject);
+  });
+}
+
+function makeFirestoreStore() {
+  let FirestoreCtor;
+  try {
+    const mod = require('@google-cloud/firestore');
+    FirestoreCtor = mod.Firestore || mod; // named export in recent versions
+  } catch {
+    throw new Error('@google-cloud/firestore is not installed. Run "npm install".');
+  }
+
+  // On Render there is no default credentials file, so reuse the service
+  // account passed for GCS auth (same FIREBASE_SERVICE_ACCOUNT env var).
+  const options = { projectId: config.firestoreProject || undefined };
+  const saJson = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (saJson) {
+    try {
+      const sa = JSON.parse(saJson);
+      const os = require('os');
+      const keyFile = path.join(os.tmpdir(), 'firebase-service-account.json');
+      if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, saJson, { mode: 0o600 });
+      options.keyFilename = keyFile;
+      options.projectId = sa.project_id || options.projectId;
+      console.log('[obj-store] using service account from FIREBASE_SERVICE_ACCOUNT');
+    } catch (e) {
+      console.warn('[obj-store] FIREBASE_SERVICE_ACCOUNT is set but not valid JSON; Firestore store may fail auth:', e.message);
+    }
+  }
+
+  const db = new FirestoreCtor(options);
+  const col = db.collection('object_store');
+
+  // Firestore document limit is 1 MiB; base64 inflates ~4/3, so cap raw at 700 KB.
+  // Fine for text/markdown and most docs; large PDFs need GCS.
+  const MAX_BYTES = 700 * 1024;
+
+  return {
+    name: 'firestore',
+    async store(streamOrBuffer, filename) {
+      const data = streamOrBuffer && typeof streamOrBuffer.pipe === 'function'
+        ? await streamToBuffer(streamOrBuffer)
+        : Buffer.isBuffer(streamOrBuffer)
+          ? streamOrBuffer
+          : Buffer.from(streamOrBuffer);
+      if (data.length > MAX_BYTES) {
+        throw new Error(
+          'Document is too large for Firestore storage (' +
+          (data.length / 1024).toFixed(0) + ' KB > ' + (MAX_BYTES / 1024) + ' KB limit). Configure GCS_BUCKET for large files.'
+        );
+      }
+      await col.doc(filename).set({
+        name: filename,
+        data: data.toString('base64'),
+        sizeBytes: data.length,
+        contentType: guessType(filename),
+        storedAt: new Date().toISOString(),
+      });
+      return { fileRef: filename };
+    },
+    async read(fileRef) {
+      const snap = await col.doc(fileRef).get();
+      if (!snap.exists) throw new Error('File not found in object store: ' + fileRef);
+      return Buffer.from(snap.data().data, 'base64');
+    },
+    async delete(fileRef) {
+      const ref = col.doc(fileRef);
+      const snap = await ref.get();
+      if (!snap.exists) return true;
+      await ref.delete();
+      return true;
+    },
+    async exists(fileRef) {
+      const snap = await col.doc(fileRef).get();
+      return snap.exists;
+    },
+  };
+}
+
 function guessType(filename) {
   const ext = path.extname(filename).toLowerCase();
   const map = {
@@ -125,7 +210,17 @@ function guessType(filename) {
 
 let _store = null;
 function instance() {
-  if (!_store) _store = config.cloud ? makeGcs() : makeLocal();
+  if (!_store) {
+    if (config.cloud) {
+      // Cloud: prefer GCS when a bucket is configured, otherwise store
+      // the (small) document bytes in Firestore so no separate storage
+      // service / billing is required.
+      _store = config.gcsBucket ? makeGcs() : makeFirestoreStore();
+      console.log(`[obj-store] mode: ${_store.name}${config.gcsBucket ? ` bucket=${config.gcsBucket}` : ''}`);
+    } else {
+      _store = makeLocal();
+    }
+  }
   return _store;
 }
 
