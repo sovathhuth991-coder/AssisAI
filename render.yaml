@@ -11,6 +11,6 @@ services:
       - key: FIRESTORE_PROJECT
         value: assisai-86a23
       - key: GCS_BUCKET
-        value: "your-gcs-bucket-name"
+        value: "assisai-86a23.appspot.com"
       - key: PORT
         value: "8080"
