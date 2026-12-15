@@ -124,9 +124,16 @@ function guessType(filename) {
 }
 
 let _store = null;
-function store() {
+function instance() {
   if (!_store) _store = config.cloud ? makeGcs() : makeLocal();
   return _store;
 }
 
-module.exports = { store };
+// Expose the adapter's methods directly so callers can use
+// objectStore.store(...) / objectStore.read(...) / objectStore.delete(...).
+module.exports = {
+  store: (data, filename) => instance().store(data, filename),
+  read: (fileRef) => instance().read(fileRef),
+  delete: (fileRef) => instance().delete(fileRef),
+  exists: (fileRef) => instance().exists(fileRef),
+};
