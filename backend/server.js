@@ -13,10 +13,24 @@ const researchRoutes = require('./routes/researchRoutes');
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+// The cors package does not expand wildcards in string entries, so use a
+// predicate: echo the origin back if it matches a known host, else block.
+function isAllowedOrigin(origin) {
+  if (!origin) return true; // same-origin or non-browser clients
+  const patterns = [
+    /^https:\/\/[a-z0-9-]+\.firebaseapp\.com$/i,
+    /^https:\/\/[a-z0-9-]+\.firebase\.com$/i,
+    /^https:\/\/[a-z0-9-]+\.web\.app$/i,
+    /^https:\/\/[a-z0-9-]+\.onrender\.com$/i,
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
+  ];
+  return patterns.some((re) => re.test(origin));
+}
+
 app.use(require('cors')({
-  origin: ['https://*.firebaseapp.com', 'https://*.firebase.com', 'http://localhost:3000'],
+  origin: (origin, cb) => cb(null, isAllowedOrigin(origin) ? origin || true : false),
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Session-Token'],
   credentials: true
 }));
 
