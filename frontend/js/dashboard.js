@@ -231,3 +231,4 @@ function refreshStatusBadge() {
         : `<span class="badge processing">AI model not configured</span> &nbsp; Answers use keyword extraction.`;
     })
     .catch(() => { /* leave as-is */ });
+}
