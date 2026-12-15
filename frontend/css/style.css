@@ -317,6 +317,44 @@ table.data tr:last-child td { border-bottom: none; }
 
 .notice.error { border-color: var(--seal); background: var(--seal-soft); color: var(--seal); }
 .notice.info { border-color: var(--warn); background: var(--warn-soft); }
+.notice.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+
+/* ---------- AI setup panel ---------- */
+
+.field > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.hint {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--ink-faint);
+}
+.field .hint { flex: 0 0 auto; }
+
+.ai-setup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
+}
+.ai-setup .field:last-of-type { grid-column: 1 / -1; }
+
+.ai-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+#aiMsg { grid-column: 1 / -1; }
+#aiMsg .notice, #aiMsg .typing { margin-top: 0.25rem; }
+.ai-current { margin-bottom: 0.5rem; }
+
+@media (max-width: 640px) {
+  .ai-setup { grid-template-columns: 1fr; }
+}
 
 /* ---------- Login ---------- */
 
