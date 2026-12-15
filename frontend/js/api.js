@@ -22,10 +22,9 @@ const API = {
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (this.token) headers['X-Session-Token'] = this.token;
 
-    // When deployed, API calls go to the Render backend. Locally, they use relative URLs.
-    const API_BASE = window.location.hostname.includes('firebase')
-      ? 'https://assisai-backend.onrender.com'
-      : '';
+    // When deployed, API calls go to the Render backend. Locally, they use
+    // relative URLs. Single source of truth: window.ASSISAI_API_BASE.
+    const API_BASE = window.ASSISAI_API_BASE || '';
     const fullUrl = url.startsWith('http') ? url : `${API_BASE}${url}`;
 
     const res = await fetch(fullUrl, {

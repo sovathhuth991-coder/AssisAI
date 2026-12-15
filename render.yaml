@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: assisai-backend
+    name: assisai
     env: node
     buildCommand: npm install
     startCommand: node backend/server.js
