@@ -5,3 +5,4 @@ uploads/company-documents/*
 database/*.json
 database/*.jsonl
 !database/.gitkeep
+.firebase/

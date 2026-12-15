@@ -51,13 +51,35 @@ function makeGcs() {
   if (!config.gcsBucket) {
     throw new Error('CLOUD=true but GCS_BUCKET is not set. Set it in the Cloud Run service env.');
   }
-  let Storage;
+  let StorageCtor;
   try {
-    Storage = require('@google-cloud/storage');
+    const mod = require('@google-cloud/storage');
+    StorageCtor = mod.Storage || mod; // named export in recent versions, module default in older ones
   } catch {
     throw new Error('@google-cloud/storage is not installed. Run "npm install".');
   }
-  const storage = new Storage({ projectId: config.firestoreProject || undefined });
+
+  // The GCS client needs credentials. On Render there is no default
+  // credentials file, so reuse the service account that was passed for
+  // Firestore (same FIREBASE_SERVICE_ACCOUNT env var) by writing it to a
+  // private temp file and pointing keyFilename at it.
+  const authOpts = { projectId: config.firestoreProject || undefined };
+  const saJson = process.env.FIREBASE_SERVICE_ACCOUNT;
+  if (saJson) {
+    try {
+      const sa = JSON.parse(saJson);
+      const os = require('os');
+      const keyFile = path.join(os.tmpdir(), 'firebase-service-account.json');
+      fs.writeFileSync(keyFile, saJson, { mode: 0o600 });
+      authOpts.keyFilename = keyFile;
+      authOpts.projectId = sa.project_id || authOpts.projectId;
+      console.log('[gcs] using service account from FIREBASE_SERVICE_ACCOUNT');
+    } catch (e) {
+      console.warn('[gcs] FIREBASE_SERVICE_ACCOUNT is set but not valid JSON; GCS may fail auth:', e.message);
+    }
+  }
+
+  const storage = new StorageCtor(authOpts);
   const bucket = storage.bucket(config.gcsBucket);
 
   return {
