@@ -53,7 +53,9 @@
       }
 
       const active = docs.documents.filter((d) => d.active);
-      const errors = docs.documents.filter((d) => d.status === 'error');
+      // Only flag live documents that failed; retired/superseded error rows
+      // (e.g. from an earlier broken storage config) are not user-facing.
+      const errors = active.filter((d) => d.status === 'error');
       const totalChunks = active.reduce((s, d) => s + (d.chunkCount || 0), 0);
 
       const docSummary = document.getElementById('docSummary');
@@ -89,43 +91,38 @@ function renderAiPanel() {
   const aiBody = document.getElementById('aiBody');
   if (!aiBody) return;
 
-  const presets = [
-    { label: 'OpenAI (GPT-4o mini)', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', needsKey: true },
-    { label: 'Groq (free)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.1-8b-instant', needsKey: true },
-    { label: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1', model: 'meta-llama/llama-3.1-8b-instruct', needsKey: true },
-    { label: 'Ollama (local)', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', needsKey: false },
-  ];
+  // Each provider knows its own base URL and a sensible model, so the user
+  // only ever picks a provider + key — the model is chosen for them ("auto").
+  const PROVIDERS = {
+    auto:       { label: 'Auto (recommended, free)', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.1-8b-instant', key: true },
+    groq:       { label: 'Groq (free)',              baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.1-8b-instant', key: true },
+    openai:     { label: 'OpenAI',                   baseUrl: 'https://api.openai.com/v1',     model: 'gpt-4o-mini',            key: true },
+    openrouter: { label: 'OpenRouter (free models)', baseUrl: 'https://openrouter.ai/api/v1',  model: 'meta-llama/llama-3.1-8b-instruct', key: true },
+    ollama:     { label: 'Ollama (local)',           baseUrl: 'http://localhost:11434/v1',     model: 'llama3.1',               key: false },
+    custom:     { label: 'Custom / other',           baseUrl: '',                              model: '',                       key: true },
+  };
 
   aiBody.innerHTML = `
     <p class="lede" style="margin:0 0 0.75rem;">
-      Connect a model to turn keyword-extracted answers into full AI-generated responses.
-      This is saved for <strong>${esc((API.user() || {}).username || 'you')}</strong>.
+      Connect a provider to turn keyword-extracted answers into full AI responses.
+      The model is chosen automatically. Saved for <strong>${esc((API.user() || {}).username || 'you')}</strong>.
     </p>
     <div class="ai-setup">
       <label class="field">
-        <span>Provider preset</span>
-        <select id="aiPreset">
-          <option value="">Custom / keep current</option>
-          ${presets.map((p, i) => `<option value="${i}">${esc(p.label)}</option>`).join('')}
+        <span>Provider</span>
+        <select id="aiProvider">
+          ${Object.entries(PROVIDERS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('')}
         </select>
       </label>
       <label class="field">
-        <span>Base URL</span>
-        <input id="aiBaseUrl" type="text" placeholder="https://api.openai.com/v1" autocomplete="off" />
+        <span>API key ${'<span class="hint" id="aiKeyHint">(optional for local)</span>'}</span>
+        <input id="aiKey" type="password" placeholder="Paste your key" autocomplete="off" />
       </label>
-      <label class="field">
-        <span>Model</span>
-        <input id="aiModel" type="text" placeholder="gpt-4o-mini" autocomplete="off" />
+      <label class="field" style="grid-column:1/-1;">
+        <span>Base URL <span class="hint">auto-filled from the provider — edit only if needed</span></span>
+        <input id="aiBaseUrl" type="text" placeholder="https://…" autocomplete="off" />
       </label>
-      <label class="field">
-        <span>API key ${'<span class="hint">(optional for local models)</span>'}</span>
-        <input id="aiKey" type="password" placeholder="sk-…" autocomplete="off" />
-        <span class="hint">Kept on the server, never sent to the browser again. Leave blank to use the server default.</span>
-      </label>
-      <label class="field">
-        <span>Temperature <span class="hint" id="aiTempVal">0.1</span></span>
-        <input id="aiTemp" type="number" step="0.1" min="0" max="2" value="0.1" />
-      </label>
+      <div id="aiModelNote" class="doc-note" style="grid-column:1/-1;"></div>
       <div class="ai-actions">
         <button id="aiTest" class="btn btn-ghost">Test connection</button>
         <button id="aiSave" class="btn btn-seal">Save AI settings</button>
@@ -135,39 +132,42 @@ function renderAiPanel() {
   `;
 
   const $ = (id) => document.getElementById(id);
-  const presetSel = $('aiPreset');
+  const providerSel = $('aiProvider');
   const baseUrlEl = $('aiBaseUrl');
-  const modelEl = $('aiModel');
   const keyEl = $('aiKey');
-  const tempEl = $('aiTemp');
-  const tempVal = $('aiTempVal');
+  const keyHint = $('aiKeyHint');
+  const modelNote = $('aiModelNote');
   const msg = $('aiMsg');
 
-  tempEl.addEventListener('input', () => { tempVal.textContent = tempEl.value; });
-
-  presetSel.addEventListener('change', () => {
-    const i = presetSel.value;
-    if (i === '') return;
-    const p = presets[i];
+  function applyProvider() {
+    const p = PROVIDERS[providerSel.value] || PROVIDERS.custom;
     baseUrlEl.value = p.baseUrl;
-    modelEl.value = p.model;
-    keyEl.value = '';
-    if (!p.needsKey) keyEl.placeholder = '(not needed)';
-  });
+    keyHint.style.display = p.key ? '' : 'inline';
+    keyEl.placeholder = p.key ? 'Paste your key' : '(not needed)';
+    modelNote.innerHTML = p.model
+      ? `Model: <strong>${esc(p.model)}</strong> (auto)`
+      : 'Enter a base URL and model on the next step if your provider is not listed.';
+  }
+  providerSel.addEventListener('change', applyProvider);
 
+  // Resolve what we actually send: chosen provider's model, or a saved one.
   function collect() {
+    const p = PROVIDERS[providerSel.value] || PROVIDERS.custom;
     return {
-      baseUrl: baseUrlEl.value.trim(),
-      model: modelEl.value.trim(),
+      provider: providerSel.value,
+      baseUrl: baseUrlEl.value.trim() || p.baseUrl,
+      model: p.model || '',
       apiKey: keyEl.value.trim(),
-      temperature: parseFloat(tempEl.value) || 0.1,
+      temperature: 0.1,
     };
   }
 
   $('aiTest').addEventListener('click', async () => {
+    const c = collect();
+    if (!c.baseUrl) { msg.innerHTML = '<div class="notice error">Pick a provider (or enter a base URL) first.</div>'; return; }
     msg.innerHTML = '<div class="typing">Testing…</div>';
     try {
-      const r = await API.post('/api/settings/ai/test', collect());
+      const r = await API.post('/api/settings/ai/test', c);
       msg.innerHTML = r.ok
         ? `<div class="notice ok">Connected. ${esc(r.message || '')}</div>`
         : `<div class="notice error">${esc(r.message || 'Connection failed.')}</div>`;
@@ -178,15 +178,12 @@ function renderAiPanel() {
 
   $('aiSave').addEventListener('click', async () => {
     const s = collect();
-    if (!s.baseUrl) {
-      msg.innerHTML = '<div class="notice error">Enter a base URL (or pick a preset) before saving.</div>';
-      return;
-    }
+    if (!s.baseUrl) { msg.innerHTML = '<div class="notice error">Pick a provider (or enter a base URL) before saving.</div>'; return; }
     $('aiSave').disabled = true;
     try {
-      const r = await API.post('/api/settings/ai', s);
+      await API.post('/api/settings/ai', s);
       msg.innerHTML = '<div class="notice ok">AI settings saved. Try a question on the chat page.</div>';
-      keyEl.value = ''; // don't linger the key in the field
+      keyEl.value = '';
       refreshStatusBadge();
     } catch (e) {
       msg.innerHTML = `<div class="notice error">${esc(e.message || 'Could not save settings.')}</div>`;
@@ -195,24 +192,24 @@ function renderAiPanel() {
     }
   });
 
-  // Load current settings (mask the key; empty field means "use server default").
+  // Preselect the provider that matches what's already saved, if any.
   API.get('/api/settings/ai')
     .then((r) => {
       const s = r.settings || {};
-      const d = r.defaults || {};
-      if (s.baseUrl) baseUrlEl.value = s.baseUrl;
-      if (s.model) modelEl.value = s.model;
-      if (s.apiKey) keyEl.value = ''; // presence known; user re-enters if changing
-      if (s.temperature !== undefined) { tempEl.value = s.temperature; tempVal.textContent = s.temperature; }
-      const hasUserCfg = s.baseUrl || s.apiKey;
+      const savedProvider = (s.provider) in PROVIDERS ? s.provider : (s.baseUrl || s.apiKey ? 'custom' : 'auto');
+      providerSel.value = savedProvider;
+      applyProvider();
+      if (s.apiKey) keyEl.value = ''; // presence known; re-enter to change
       const line = document.createElement('div');
       line.className = 'ai-current';
-      line.innerHTML = hasUserCfg
-        ? `<span class="badge ok">Personal AI configured</span> &nbsp; ${esc(s.model || d.model || '')}`
-        : `<span class="badge ${d.apiKey ? 'ok' : 'processing'}">Using ${d.apiKey ? 'server default' : 'keyword extraction'}</span>`;
+      line.innerHTML = (s.baseUrl || s.apiKey)
+        ? '<span class="badge ok">AI configured</span>'
+        : '<span class="badge processing">Using keyword extraction</span>';
       msg.appendChild(line);
     })
-    .catch(() => { /* ignore; user can still configure manually */ });
+    .catch(() => { applyProvider(); });
+
+  applyProvider();
 }
 
 /** Refresh the top "System status" badge to reflect a freshly-saved AI config. */
