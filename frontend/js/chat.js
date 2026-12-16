@@ -29,8 +29,10 @@
 
       <form class="chat-composer" id="composer">
         <input type="text" id="q" autocomplete="off"
-               placeholder="e.g. How do I claim a business expense?" aria-label="Your question" />
-        <button type="submit" class="btn btn-seal" id="sendBtn">Ask</button>
+               placeholder="Ask about a policy, procedure, or FAQ…" aria-label="Your question" />
+        <button type="submit" class="btn btn-seal send" id="sendBtn" aria-label="Ask">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
       </form>
 
       <p style="font-size:0.75rem; color:var(--ink-faint); margin-top:0.5rem;">
@@ -45,13 +47,18 @@
   const sendBtn = document.getElementById('sendBtn');
   const suggestions = document.getElementById('suggestions');
 
-  // show suggested questions until the first real question is asked
-  suggestions.innerHTML = SUGGESTIONS.map((s) => `<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('');
+  // Empty state: an invitation to ask, not a dead screen.
+  thread.innerHTML =
+    `<div class="thread-welcome">
+       <div class="welcome-mark">A</div>
+       <p>Ask a question about your company's policies, procedures, or FAQs.<br />
+       Start with one of the suggested topics below, or type your own.</p>
+     </div>`;
+
+  // Suggestion chips
+  suggestions.innerHTML = SUGGESTIONS.map((s) => `<button type="button" class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('');
   suggestions.querySelectorAll('button').forEach((b) =>
-    b.addEventListener('click', () => {
-      qInput.value = b.dataset.q;
-      ask(b.dataset.q);
-    })
+    b.addEventListener('click', () => { qInput.value = b.dataset.q; ask(b.dataset.q); })
   );
 
   composer.addEventListener('submit', (e) => {
@@ -62,9 +69,7 @@
     ask(q);
   });
 
-  function scrollBottom() {
-    thread.scrollTop = thread.scrollHeight;
-  }
+  function scrollBottom() { thread.scrollTop = thread.scrollHeight; }
 
   function addUserMsg(q) {
     const div = document.createElement('div');
@@ -88,8 +93,61 @@
     if (t) t.remove();
   }
 
+  // Expandable § citations with the exact excerpt each came from.
+  function citationsHtml(sources) {
+    const list = sources || [];
+    if (!list.length) return '';
+    const items = list
+      .map((s, i) => {
+        const hasEvidence = Boolean(s.excerpt);
+        const summary = `
+          <div class="cite-seal">§</div>
+          <div class="cite-body">
+            <span class="cite-doc">${esc(s.docName)}</span>
+            ${s.section ? `<span class="cite-section">${esc(s.section)}</span>` : ''}
+          </div>
+          ${hasEvidence ? '<span class="cite-chevron">›</span>' : ''}`;
+        if (hasEvidence) {
+          return `<details class="citation" data-has-evidence>
+              <summary>${summary}</summary>
+              <div class="cite-evidence"><span class="quote-mark">“</span>${esc(s.excerpt)}</div>
+            </details>`;
+        }
+        return `<div class="citation">${summary}</div>`;
+      })
+      .join('');
+    const count = list.length > 1 ? `<span class="citations-count">${list.length} sources</span>` : '';
+    return `<div class="citations">
+        <div class="citations-head"><span class="citations-label">Sources</span>${count}</div>
+        ${items}
+      </div>`;
+  }
+
+  // Calm, informative footnote about how the answer was produced.
+  function footnoteHtml(result) {
+    if (result.mode === 'llm') return '';
+    if (result.mode === 'extracted_llm_error') {
+      return `<div class="ai-footnote caution">
+        <span class="fn-dot"></span>
+        <span>The AI model couldn't be reached, so this answer uses keyword extraction instead.
+        <a href="dashboard.html">Set up a model</a> for full AI responses.</span>
+      </div>`;
+    }
+    if (result.mode === 'extracted') {
+      return `<div class="ai-footnote">
+        <span class="fn-dot"></span>
+        <span>Answered by keyword extraction, pulled directly from the source sections above.
+        <a href="dashboard.html">Configure a model</a> for full AI-generated responses.</span>
+      </div>`;
+    }
+    // not_found / no_documents: the answer text already explains it.
+    return '';
+  }
+
   async function ask(question) {
     suggestions.style.display = 'none';
+    const welcome = thread.querySelector('.thread-welcome');
+    if (welcome) welcome.remove();
     addUserMsg(question);
     addTyping();
 
@@ -108,37 +166,11 @@
     div.className = 'msg assistant';
     div.dataset.convId = result.conversationId;
 
-    const sourcesHtml =
-      (result.sources || []).length
-        ? `<div class="sources">
-            ${(result.sources || [])
-              .map(
-                (s) => `<div class="source-line">
-                     <span class="src-mark">§</span>
-                     <span class="src-doc">${esc(s.docName)}</span>
-                     <span>${esc(s.section || '')}</span>
-                   </div>`
-              )
-              .join('')}
-           </div>`
-        : '';
-
-    const modeTag =
-      result.mode === 'extracted' || result.mode === 'extracted_llm_error'
-        ? `<span class="mode-tag">${
-            result.mode === 'extracted_llm_error'
-              ? `Keyword extraction (AI error: ${esc(result.llmError || 'unknown')})`
-              : 'Keyword extraction — AI model not configured'
-          }</span>`
-        : result.mode === 'not_found' || result.mode === 'no_documents'
-          ? ''
-          : '';
-
     div.innerHTML = `
       <div class="msg-meta">Assistant</div>
       <div class="doc-quote" style="font-family:var(--sans); font-weight:400;">${esc(result.answer)}</div>
-      ${modeTag}
-      ${sourcesHtml}
+      ${footnoteHtml(result)}
+      ${citationsHtml(result.sources)}
       <div class="msg-actions">
         <button data-fb="correct">Correct</button>
         <button data-fb="incorrect">Incorrect</button>

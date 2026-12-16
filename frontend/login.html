@@ -12,37 +12,43 @@
 </head>
 <body data-page="login">
   <div class="login-wrap">
-    <div class="login-card">
-      <div class="brand">
-        <div class="seal-mark">A</div>
+    <div class="login-split">
+      <div class="login-brand">
+        <div class="brand">
+          <div class="seal-mark">A</div>
+          <div>
+            <div class="brand-name">AssisAI</div>
+            <div class="brand-sub">Company knowledge base</div>
+          </div>
+        </div>
         <div>
-          <div class="brand-name">AssisAI</div>
-          <div class="brand-sub">Company knowledge base</div>
+          <p class="tagline">Your company's answers,<br />with the page every one came from.</p>
+          <p class="note">Ask a question, get a grounded answer, and a citation you can open to check it.</p>
         </div>
       </div>
 
-      <h1 style="font-size:1.375rem; text-align:center;">Sign in</h1>
-      <p style="text-align:center; color:var(--ink-soft); font-size:0.875rem; margin-bottom:1.25rem;">
-        Access your company's AI document assistant.
-      </p>
+      <div class="login-form">
+        <h1>Sign in</h1>
+        <p class="lede">Access your company's AI document assistant.</p>
 
-      <form id="loginForm">
-        <label class="field">
-          Username
-          <input type="text" name="username" autocomplete="username" required autofocus />
-        </label>
-        <label class="field">
-          Password
-          <input type="password" name="password" autocomplete="current-password" required />
-        </label>
-        <div id="loginError" class="notice error" style="display:none; margin-bottom:1rem;"></div>
-        <button type="submit" class="btn btn-seal" style="width:100%; justify-content:center;">Sign in</button>
-      </form>
+        <form id="loginForm">
+          <label class="field">
+            Username
+            <input type="text" name="username" autocomplete="username" required autofocus />
+          </label>
+          <label class="field">
+            Password
+            <input type="password" name="password" autocomplete="current-password" required />
+          </label>
+          <div id="loginError" class="notice error" style="display:none; margin-bottom:1rem;"></div>
+          <button type="submit" class="btn btn-seal" style="width:100%; justify-content:center;">Sign in</button>
+        </form>
 
-      <div class="demo-creds">
-        Demo accounts:<br />
-        Admin: <code>admin / admin123</code><br />
-        Employee: <code>employee / employee123</code>
+        <div class="demo-creds">
+          Demo accounts:<br />
+          Admin: <code>admin / admin123</code><br />
+          Employee: <code>employee / employee123</code>
+        </div>
       </div>
     </div>
   </div>

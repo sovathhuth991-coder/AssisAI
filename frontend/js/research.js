@@ -122,24 +122,46 @@
         : `Research briefing — ${topic}`;
       reportBody.innerHTML = renderMarkdown(r.report);
 
+      const list = r.sources || [];
+      const citeItems = list
+        .map((s) => {
+          const hasEvidence = Boolean(s.excerpt);
+          const summary = `
+            <div class="cite-seal">§</div>
+            <div class="cite-body">
+              <span class="cite-doc">${esc(s.docName)}</span>
+              ${s.section ? `<span class="cite-section">${esc(s.section)}</span>` : ''}
+            </div>
+            ${hasEvidence ? '<span class="cite-chevron">›</span>' : ''}`;
+          if (hasEvidence) {
+            return `<details class="citation" data-has-evidence>
+                <summary>${summary}</summary>
+                <div class="cite-evidence"><span class="quote-mark">“</span>${esc(s.excerpt)}</div>
+              </details>`;
+          }
+          return `<div class="citation">${summary}</div>`;
+        })
+        .join('');
+      const count = list.length > 1 ? `<span class="citations-count">${list.length} sources</span>` : '';
+
+      reportSources.innerHTML = list.length
+        ? `<div class="citations" style="margin-top:0.875rem;">
+             <div class="citations-head"><span class="citations-label">Sources</span>${count}</div>
+             ${citeItems}
+           </div>`
+        : '';
+
+      // Calm footnote if a model was requested but failed.
       if (r.llmError) {
-        reportBody.insertAdjacentHTML(
+        reportSources.insertAdjacentHTML(
           'beforeend',
-          `<span class="mode-tag" style="display:inline-block; margin-top:0.75rem;">Extracted brief — AI error: ${esc(r.llmError)}</span>`
+          `<div class="ai-footnote caution" style="margin-top:0.5rem;">
+             <span class="fn-dot"></span>
+             <span>The AI model couldn't be reached, so this brief was compiled by extraction.
+             <a href="dashboard.html">Set up a model</a> for full AI briefings.</span>
+           </div>`
         );
       }
-
-      reportSources.innerHTML = (r.sources || []).length
-        ? `<div class="sources" style="margin-top:0.875rem;">${(r.sources || [])
-            .map(
-              (s) => `<div class="source-line">
-                   <span class="src-mark">§</span>
-                   <span class="src-doc">${esc(s.docName)}</span>
-                   <span>${esc(s.section || '')}</span>
-                 </div>`
-            )
-            .join('')}</div>`
-        : '';
 
       reportPanel.style.display = 'block';
 

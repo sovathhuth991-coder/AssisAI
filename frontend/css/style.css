@@ -618,3 +618,132 @@ table.data tr:last-child td { border-bottom: none; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ============================================================
+   Refinements pass — same paper/ink/seal identity, leveled up:
+   calmer AI status, richer § citations, composed login, polished
+   composer. One signature element: the seal-mark citations.
+   ============================================================ */
+
+:root {
+  --radius: 4px;
+  --radius-lg: 8px;
+  --shadow-soft: 0 1px 2px rgba(23, 32, 43, 0.05), 0 6px 18px rgba(23, 32, 43, 0.06);
+}
+
+/* Panels: a touch more air + quiet elevation */
+.panel { border-radius: var(--radius); box-shadow: var(--shadow-soft); }
+
+/* Messages: assistant sits on a quiet paper-deep card; user stays solid ink */
+.msg { border-radius: var(--radius-lg); }
+.msg.assistant { background: var(--paper-deep); }
+.msg .msg-meta { font-size: 0.6875rem; letter-spacing: 0.02em; }
+
+/* ---------- § citations (chat + research + feedback) ---------- */
+
+.citations { margin-top: 0.875rem; }
+.citations-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.citations-label { font-family: var(--serif); font-size: 0.8125rem; font-weight: 600; color: var(--ink-soft); }
+.citations-count {
+  font-size: 0.6875rem; color: var(--ink-faint);
+  background: var(--paper); border: 1px solid var(--hairline);
+  border-radius: 10px; padding: 0 0.4rem; line-height: 1.5;
+}
+.citation {
+  width: 100%; display: flex; align-items: center; gap: 0.625rem;
+  background: var(--paper); border: 1px solid var(--hairline);
+  border-radius: var(--radius); padding: 0.5rem 0.625rem;
+  font-family: var(--sans); font-size: 0.8125rem; color: var(--ink-soft);
+  text-align: left; margin-bottom: 0.375rem;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+details.citation { padding: 0; }
+details.citation > summary {
+  list-style: none; cursor: pointer;
+  display: flex; align-items: center; gap: 0.625rem; width: 100%;
+  padding: 0.5rem 0.625rem;
+}
+details.citation::-webkit-details-marker { display: none; }
+details.citation > summary:hover { border-color: var(--ink-faint); }
+div.citation:not([data-has-evidence]) { cursor: default; }
+.citation:last-of-type { margin-bottom: 0; }
+.cite-seal {
+  flex-shrink: 0; width: 22px; height: 22px; display: grid; place-items: center;
+  border: 1.5px solid var(--seal); border-radius: 50%;
+  color: var(--seal); font-family: var(--serif); font-weight: 700; font-size: 0.75rem;
+}
+.cite-body { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.cite-doc { font-family: var(--serif); font-weight: 600; color: var(--ink); font-size: 0.8438rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cite-section { color: var(--ink-faint); font-size: 0.75rem; }
+.cite-chevron { margin-left: auto; color: var(--ink-faint); font-size: 0.875rem; transition: transform 0.12s ease; }
+.citation[aria-expanded="true"] .cite-chevron { transform: rotate(90deg); }
+.cite-evidence {
+  display: none; margin: 0.125rem 0 0.5rem 0.625rem;
+  padding: 0.5rem 0.75rem; border-left: 2px solid var(--seal);
+  background: var(--paper-deep); color: var(--ink-soft);
+  font-size: 0.8125rem; line-height: 1.55; border-radius: 0 var(--radius) var(--radius) 0;
+}
+.cite-evidence.show { display: block; }
+.cite-evidence .quote-mark { font-family: var(--serif); font-size: 1.1em; color: var(--seal); margin-right: 0.25rem; }
+
+/* ---------- Composer + suggestion chips ---------- */
+
+.chat-composer { border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); padding: 0.5rem; align-items: center; }
+.chat-composer input { font-size: 1rem; padding: 0.5rem 0.5rem; }
+.chat-composer .send { width: 38px; height: 38px; border-radius: var(--radius); display: grid; place-items: center; padding: 0; flex-shrink: 0; }
+.chat-composer .send svg { width: 18px; height: 18px; stroke: var(--paper); stroke-width: 2; fill: none; }
+.chat-composer .send:hover:not(:disabled) { background: #9c2f24; }
+.chat-suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chat-suggestions .chip {
+  font-family: var(--sans); font-size: 0.8125rem; color: var(--ink-soft);
+  background: var(--paper); border: 1px solid var(--hairline);
+  border-radius: 999px; padding: 0.375rem 0.875rem;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.chat-suggestions .chip:hover { border-color: var(--seal); color: var(--seal); background: var(--seal-soft); }
+
+/* ---------- Calm AI footnote (replaces the alarming mode-tag) ---------- */
+
+.ai-footnote {
+  margin-top: 0.625rem; padding: 0.5rem 0.625rem;
+  font-size: 0.75rem; color: var(--ink-soft);
+  background: var(--paper); border: 1px dashed var(--hairline);
+  border-radius: var(--radius); display: flex; gap: 0.5rem; align-items: flex-start;
+}
+.ai-footnote .fn-dot { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-faint); margin-top: 0.4rem; }
+.ai-footnote.caution .fn-dot { background: var(--warn); }
+.ai-footnote.caution { border-color: var(--warn); color: var(--ink-soft); }
+.ai-footnote a { color: var(--seal); }
+
+/* welcome / empty thread state */
+.thread-welcome { text-align: center; color: var(--ink-faint); padding: 2.5rem 1rem; }
+.thread-welcome .welcome-mark { width: 44px; height: 44px; margin: 0 auto 0.75rem; border: 2px solid var(--seal); border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-weight: 700; color: var(--seal); font-size: 1.125rem; }
+.thread-welcome p { max-width: 40ch; margin: 0 auto; font-size: 0.875rem; color: var(--ink-soft); }
+
+/* ---------- Login — composed split card ---------- */
+
+.login-wrap { background: var(--paper-deep); }
+.login-split {
+  display: grid; grid-template-columns: 1fr 1.1fr; max-width: 780px; width: 100%;
+  background: var(--paper); border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-soft);
+}
+.login-brand { background: var(--paper-deep); border-right: 1px solid var(--hairline); padding: 2.5rem 2rem; display: flex; flex-direction: column; justify-content: space-between; min-height: 440px; }
+.login-brand .brand { margin-bottom: 1rem; }
+.login-brand .tagline { font-family: var(--serif); font-size: 1.1875rem; line-height: 1.4; color: var(--ink); margin: 0 0 0.75rem; }
+.login-brand .note { font-size: 0.8125rem; color: var(--ink-soft); line-height: 1.65; max-width: 30ch; }
+.login-form { padding: 2.5rem 2rem; }
+.login-form h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+.login-form .lede { font-size: 0.875rem; color: var(--ink-soft); margin-bottom: 1.25rem; }
+
+/* ---------- Dashboard / docs copy ---------- */
+
+.doc-note { font-size: 0.8125rem; color: var(--ink-soft); }
+.doc-note.error { color: var(--seal); }
+
+@media (max-width: 640px) {
+  .login-split { grid-template-columns: 1fr; max-width: 420px; }
+  .login-brand { border-right: none; border-bottom: 1px solid var(--hairline); min-height: 0; padding: 1.75rem 1.5rem; }
+  .login-brand .note { display: none; }
+  .login-form { padding: 1.75rem 1.5rem; }
+}
