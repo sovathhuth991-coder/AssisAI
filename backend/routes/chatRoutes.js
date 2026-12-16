@@ -1,6 +1,6 @@
 const express = require('express');
 const dataStore = require('../dataStore');
-const { requireAuth } = require('../middleware/authentication');
+const { requireAuth, requireAdmin } = require('../middleware/authentication');
 const { buildIndex, search } = require('../services/searchService');
 const { activeChunks } = require('../services/documentProcessor');
 const { answerQuestion } = require('../services/aiService');
@@ -79,7 +79,7 @@ router.post('/', requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/chat/history
+// GET /api/chat/history - the current user's recent questions/answers
 router.get('/history', requireAuth, async (req, res) => {
   const allConvs = await dataStore.all('conversations');
   const convs = allConvs
@@ -87,6 +87,37 @@ router.get('/history', requireAuth, async (req, res) => {
     .slice(-50)
     .reverse();
   res.json({ conversations: convs });
+});
+
+// DELETE /api/chat/history - wipe the current user's own chat records.
+// Scoped to req.user.id so one user can never clear another user's history.
+// The conversation rows are deleted, but an immutable audit record of the
+// wipe is written first so an administrator can see who cleared what/when.
+router.delete('/history', requireAuth, async (req, res) => {
+  const removed = await dataStore.removeWhere(
+    'conversations',
+    (c) => c.userId === req.user.id && !c.kind
+  );
+  if (removed > 0) {
+    await dataStore.insert('audit_log', {
+      id: dataStore.uid('audit'),
+      action: 'chat_history_wiped',
+      userId: req.user.id,
+      username: req.user.username,
+      removedCount: removed,
+      at: new Date().toISOString(),
+    });
+  }
+  res.json({ ok: true, removed });
+});
+
+// GET /api/chat/audit - admin only. Lists the audit trail of history wipes,
+// so an administrator can see who cleared their records and when, even after
+// the underlying conversation rows are gone.
+router.get('/audit', requireAdmin, async (req, res) => {
+  const entries = await dataStore.all('audit_log');
+  entries.sort((a, b) => new Date(b.at) - new Date(a.at));
+  res.json({ audit: entries });
 });
 
 module.exports = router;

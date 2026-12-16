@@ -1,11 +1,13 @@
 /**
  * Chat: employee asks a question, receives a grounded answer with
- * source citations, and can report feedback on it.
+ * source citations, and can report feedback on it. Includes a browsable
+ * history of the user's own past questions and a way to clear it.
  */
 (function chat() {
   const main = document.getElementById('mainPage');
   const user = API.user();
   let history = [];
+  let showHistory = false;
 
   const SUGGESTIONS = [
     'How many days of paid leave am I entitled to?',
@@ -22,6 +24,23 @@
           includes the source document it came from, so you can verify it.
         </p>
       </div>
+
+      <div class="chat-toolbar">
+        <button type="button" class="btn btn-ghost btn-sm" id="newBtn">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="stroke:currentColor;stroke-width:2;fill:none;"><path d="M12 5v14M5 12h14"/></svg>
+          New conversation
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="histToggle">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="stroke:currentColor;stroke-width:2;fill:none;"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span id="histToggleLabel">Show history</span>
+        </button>
+        <span class="toolbar-spacer"></span>
+        <button type="button" class="btn btn-ghost btn-sm danger" id="clearBtn">
+          Clear my history
+        </button>
+      </div>
+
+      <div class="history-panel" id="historyPanel" style="display:none;"></div>
 
       <div class="chat-thread" id="thread" aria-live="polite"></div>
 
@@ -44,8 +63,12 @@
   const thread = document.getElementById('thread');
   const composer = document.getElementById('composer');
   const qInput = document.getElementById('q');
-  const sendBtn = document.getElementById('sendBtn');
   const suggestions = document.getElementById('suggestions');
+  const historyPanel = document.getElementById('historyPanel');
+  const histToggle = document.getElementById('histToggle');
+  const histToggleLabel = document.getElementById('histToggleLabel');
+  const newBtn = document.getElementById('newBtn');
+  const clearBtn = document.getElementById('clearBtn');
 
   // Empty state: an invitation to ask, not a dead screen.
   thread.innerHTML =
@@ -98,7 +121,7 @@
     const list = sources || [];
     if (!list.length) return '';
     const items = list
-      .map((s, i) => {
+      .map((s) => {
         const hasEvidence = Boolean(s.excerpt);
         const summary = `
           <div class="cite-seal">§</div>
@@ -140,9 +163,97 @@
         <a href="dashboard.html">Configure a model</a> for full AI-generated responses.</span>
       </div>`;
     }
-    // not_found / no_documents: the answer text already explains it.
     return '';
   }
+
+  // ---- History: load, browse, reopen, clear ----
+
+  async function loadHistory() {
+    historyPanel.style.display = '';
+    historyPanel.innerHTML = '<div class="typing">Loading your recent questions…</div>';
+    try {
+      const { conversations } = await API.get('/api/chat/history');
+      const convs = conversations || [];
+      if (convs.length === 0) {
+        historyPanel.innerHTML =
+          '<div class="empty"><div><strong>No questions yet.</strong>' +
+          '<div class="empty-hint">Questions you ask here will appear in your history.</div></div></div>';
+        return;
+      }
+      historyPanel.innerHTML = `
+        <div class="history-list">
+          ${convs.map((c) => `
+            <details class="history-item" ${c.question ? '' : ''}>
+              <summary>
+                <span class="hi-q">${esc(c.question)}</span>
+                <span class="hi-when">${whenLabel(c.createdAt)}</span>
+              </summary>
+              <div class="hi-a">${esc(c.answer)}</div>
+              ${c.sources && c.sources.length ? `<div class="hi-src">${c.sources.length} source(s)</div>` : ''}
+            </details>`).join('')}
+        </div>`;
+    } catch (err) {
+      historyPanel.innerHTML = `<div class="notice error">${esc(err.message)}</div>`;
+    }
+  }
+
+  function whenLabel(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const sameDay = d.toDateString() === new Date().toDateString();
+    if (sameDay) return 'today ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const diff = (Date.now() - d.getTime()) / 86400000;
+    if (diff < 2) return 'yesterday';
+    return d.toLocaleDateString();
+  }
+
+  histToggle.addEventListener('click', () => {
+    showHistory = !showHistory;
+    historyPanel.style.display = showHistory ? '' : 'none';
+    histToggleLabel.textContent = showHistory ? 'Hide history' : 'Show history';
+    if (showHistory) loadHistory();
+  });
+
+  // New conversation: clear the thread back to the welcome state and hide history.
+  newBtn.addEventListener('click', () => {
+    thread.innerHTML =
+      `<div class="thread-welcome">
+         <div class="welcome-mark">A</div>
+         <p>Ask a question about your company's policies, procedures, or FAQs.<br />
+         Start with one of the suggested topics below, or type your own.</p>
+       </div>`;
+    suggestions.style.display = '';
+    suggestions.innerHTML = SUGGESTIONS.map((s) => `<button type="button" class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('');
+    rebindChips();
+    showHistory = false;
+    historyPanel.style.display = 'none';
+    histToggleLabel.textContent = 'Show history';
+    qInput.focus();
+  });
+
+  function rebindChips() {
+    suggestions.querySelectorAll('button').forEach((b) =>
+      b.addEventListener('click', () => { qInput.value = b.dataset.q; ask(b.dataset.q); })
+    );
+  }
+
+  // Clear my history: scoped to this user's own records on the server.
+  clearBtn.addEventListener('click', async () => {
+    const ok = confirm('Clear all of your past questions and answers from the server? This cannot be undone.');
+    if (!ok) return;
+    clearBtn.disabled = true;
+    try {
+      const r = await API.del('/api/chat/history');
+      toast(`Cleared ${r.removed || 0} record${(r.removed || 0) === 1 ? '' : 's'}.`);
+      showHistory = false;
+      historyPanel.style.display = 'none';
+      histToggleLabel.textContent = 'Show history';
+    } catch (err) {
+      toast(err.message || 'Could not clear history.', true);
+    } finally {
+      clearBtn.disabled = false;
+    }
+  });
 
   async function ask(question) {
     suggestions.style.display = 'none';

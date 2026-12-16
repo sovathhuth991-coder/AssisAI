@@ -50,6 +50,14 @@
       <div class="panel-title">Submitted feedback</div>
       <div id="fbList" class="typing">Loading…</div>
     </div>
+
+    ${isAdmin ? `
+    <div class="panel">
+      <div class="panel-title">History activity</div>
+      <p class="doc-note" style="margin-top:0;">Records of users clearing their own chat history. These log entries are kept even after the history is wiped.</p>
+      <div id="auditList" class="typing" style="margin-top:0.75rem;">Loading…</div>
+    </div>
+    ` : ''}
   `;
 
   document.getElementById('fbForm').addEventListener('submit', async (e) => {
@@ -115,4 +123,32 @@
   }
 
   refresh();
+
+  // Admin: load the history-wipe audit trail (kept even after rows are gone).
+  const auditList = document.getElementById('auditList');
+  if (isAdmin && auditList) {
+    (async () => {
+      try {
+        const { audit } = await API.get('/api/chat/audit');
+        const entries = audit || [];
+        if (entries.length === 0) {
+          auditList.innerHTML =
+            '<div class="empty"><div><strong>No history clears logged yet.</strong>' +
+            '<div class="empty-hint">When a user wipes their own chat history, it is recorded here.</div></div></div>';
+          return;
+        }
+        auditList.innerHTML =
+          '<table class="data"><thead><tr><th>User</th><th>When</th><th>Records cleared</th></tr></thead><tbody>' +
+          entries.map((a) => `
+            <tr>
+              <td><strong>${esc(a.username)}</strong></td>
+              <td style="color:var(--ink-faint); font-size:0.8125rem;">${new Date(a.at).toLocaleString()}</td>
+              <td>${a.removedCount}</td>
+            </tr>`).join('') +
+          '</tbody></table>';
+      } catch (err) {
+        auditList.innerHTML = `<div class="notice error">${esc(err.message)}</div>`;
+      }
+    })();
+  }
 })();

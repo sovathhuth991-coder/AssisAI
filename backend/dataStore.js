@@ -11,6 +11,7 @@ const COLLECTIONS = [
   'feedback',
   'sessions',
   'ai_settings',
+  'audit_log',
 ];
 
 function uid(prefix) {
