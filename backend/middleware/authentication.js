@@ -22,7 +22,10 @@ async function createSession(userId, role) {
 }
 
 async function getSession(req) {
-  const token = (req.get('x-session-token') || '').trim();
+  // Header is preferred; ?token= is a fallback so ordinary links (e.g. the
+  // cross-origin "View original" button on a Firebase-hosted frontend) work
+  // without custom headers.
+  const token = ((req.get('x-session-token') || (req.query && req.query.token) || '')).trim();
   if (!token) return null;
   const sessions = await dataStore.all('sessions');
   const s = sessions.find((x) => x.id === token);

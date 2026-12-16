@@ -92,6 +92,22 @@ async function testConnection(settings) {
   }
 }
 
+/**
+ * Decide whether to attempt an LLM call for this user/config.
+ *
+ * The default base URL (OpenAI) is NOT a usable endpoint on its own:
+ * with no API key it would always fail and get mislabeled as an
+ * "AI error" even though nothing is actually configured. So:
+ *   - key present            -> attempt LLM
+ *   - keyless custom endpoint -> attempt LLM (e.g. local Ollama)
+ *   - default URL, no key     -> clean keyword mode (no fake error)
+ */
+function llmUsable(cfg) {
+  if (!cfg.baseUrl) return false;
+  if (cfg.apiKey) return true;
+  return cfg.baseUrl !== 'https://api.openai.com/v1';
+}
+
 function normalize(token) {
   // crude singular/plural fold so "meals" matches "meal"
   if (token.length > 3 && token.endsWith('s')) return token.slice(0, -1);
@@ -256,7 +272,8 @@ async function answerQuestion(question, results, aiSettings = null) {
   }
 
   const llmCfg = resolveLlmConfig(aiSettings);
-  if (!llmCfg.apiKey && !llmCfg.baseUrl) {
+  if (!llmUsable(llmCfg)) {
+    // Clean keyword mode — nothing was configured, so there is no error.
     return extractAnswer(question, results);
   }
 
@@ -300,7 +317,8 @@ async function researchTopic(topic, results, scope = {}, aiSettings = null) {
   }
 
   const llmCfg = resolveLlmConfig(aiSettings);
-  if (!llmCfg.apiKey && !llmCfg.baseUrl) {
+  if (!llmUsable(llmCfg)) {
+    // Clean keyword mode — nothing was configured, so there is no error.
     return extractResearch(topic, results, scope);
   }
 

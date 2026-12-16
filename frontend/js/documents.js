@@ -69,9 +69,10 @@
               : d.status === 'error'
                 ? `<span class="badge error">Error</span> ${d.error ? `<span style="font-size:0.75rem;">${esc(d.error)}</span>` : ''}`
                 : '<span class="badge processing">Processing</span>';
+          const view = `<a class="btn btn-ghost btn-sm" data-view="${d.id}" target="_blank" rel="noopener">View</a>`;
           const actions = isAdmin
-            ? `<button class="btn btn-ghost btn-sm" data-del="${d.id}">Remove</button>`
-            : '';
+            ? `${view} <button class="btn btn-ghost btn-sm" data-del="${d.id}">Remove</button>`
+            : view;
           return `<tr>
             <td><strong>${esc(d.name)}</strong><br />
               <span style="font-size:0.75rem; color:var(--ink-faint);">v${d.version} · ${esc(d.category)} · by ${esc(d.uploadedBy)}</span>
@@ -101,6 +102,13 @@
           })
         );
       }
+      // "View" opens the original file so users can verify answers against it.
+      // Cross-origin (Firebase frontend -> Render API) can't send headers, so
+      // the session token is passed as a query param the backend accepts.
+      const API_BASE = window.ASSISAI_API_BASE || '';
+      list.querySelectorAll('[data-view]').forEach((a) => {
+        a.href = `${API_BASE}/api/documents/${a.dataset.view}/download?token=${encodeURIComponent(API.token)}`;
+      });
     } catch (err) {
       list.innerHTML = `<div class="notice error">${esc(err.message)}</div>`;
     }

@@ -126,6 +126,27 @@ router.get('/:id', requireAuth, async (req, res) => {
   res.json({ document: doc });
 });
 
+// GET /api/documents/:id/download - retrieve the original file so a user can
+// verify an answer against its source. Active only.
+router.get('/:id/download', requireAuth, async (req, res) => {
+  const docs = await dataStore.all('documents');
+  const doc = docs.find((d) => d.id === req.params.id);
+  if (!doc) return res.status(404).json({ error: 'Document not found.' });
+  if (doc.active === false) return res.status(410).json({ error: 'This document version has been retired.' });
+  if (!doc.storedFile) return res.status(404).json({ error: 'No file is stored for this document.' });
+  try {
+    const buf = await objectStore.read(doc.storedFile);
+    const ext = path.extname(doc.name).toLowerCase();
+    const type = { '.pdf': 'application/pdf', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8' }[ext] || 'application/octet-stream';
+    res.setHeader('Content-Type', type);
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(doc.name)}"`);
+    return res.send(buf);
+  } catch (err) {
+    console.error('Download error:', err);
+    res.status(500).json({ error: 'Could not read the stored file: ' + err.message });
+  }
+});
+
 // DELETE /api/documents/:id - admin only (soft delete: mark inactive)
 router.delete('/:id', requireAdmin, async (req, res) => {
   const docs = await dataStore.all('documents');
