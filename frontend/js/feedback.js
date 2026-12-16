@@ -20,11 +20,12 @@
       <h1>Feedback</h1>
       <p class="lede">
         ${isAdmin
-          ? 'Review the feedback employees have submitted about the assistant\'s answers. Use it to keep the knowledge base current.'
-          : 'See your feedback reports. You can also report a new issue below.'}
+          ? 'Review the feedback employees have submitted and monitor chat-history activity. Use it to keep the knowledge base current.'
+          : 'See your feedback reports, and report a new issue below.'}
       </p>
     </div>
 
+    ${!isAdmin ? `
     <div class="panel">
       <div class="panel-title">Report an issue</div>
       <form id="fbForm">
@@ -45,9 +46,10 @@
         <button type="submit" class="btn">Submit report</button>
       </form>
     </div>
+    ` : ''}
 
     <div class="panel">
-      <div class="panel-title">Submitted feedback</div>
+      <div class="panel-title">${isAdmin ? 'All feedback' : 'Your feedback'}</div>
       <div id="fbList" class="typing">Loading…</div>
     </div>
 
@@ -60,21 +62,25 @@
     ` : ''}
   `;
 
-  document.getElementById('fbForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const f = e.target;
-    try {
-      await API.post('/api/feedback', {
-        type: f.type.value,
-        comment: f.comment.value,
-      });
-      toast('Report submitted.');
-      f.reset();
-      refresh();
-    } catch (err) {
-      toast(err.message, true);
-    }
-  });
+  // The report form only exists for non-admins.
+  const formEl = document.getElementById('fbForm');
+  if (formEl) {
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        await API.post('/api/feedback', {
+          type: f.type.value,
+          comment: f.comment.value,
+        });
+        toast('Report submitted.');
+        f.reset();
+        refresh();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  }
 
   async function refresh() {
     const list = document.getElementById('fbList');
