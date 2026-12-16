@@ -45,14 +45,24 @@
     </div>
     ` : ''}
 
-    <div class="panel">
-      <div class="panel-title">Knowledge base</div>
-      <div id="docList" class="typing">Loading…</div>
+    <div class="docs-split">
+      <div class="panel">
+        <div class="panel-title">Knowledge base</div>
+        <div id="docList" class="typing">Loading…</div>
+      </div>
+      <div class="panel" id="previewPanel" style="display:none;">
+        <div class="panel-title" id="previewTitle">Document preview</div>
+        <div id="previewBody" class="doc-quote" style="white-space:pre-wrap; font-size:0.875rem;"></div>
+      </div>
     </div>
   `;
 
   async function refresh() {
     const list = document.getElementById('docList');
+    const previewPanel = document.getElementById('previewPanel');
+    const previewBody = document.getElementById('previewBody');
+    const previewTitle = document.getElementById('previewTitle');
+
     try {
       const { documents } = await API.get('/api/documents');
       const active = documents.filter((d) => d.active);
@@ -67,26 +77,44 @@
             d.status === 'ready'
               ? '<span class="badge ok">Ready</span>'
               : d.status === 'error'
-                ? `<span class="badge error">Error</span> ${d.error ? `<span style="font-size:0.75rem;">${esc(d.error)}</span>` : ''}`
+                ? `<span class="badge error">Error</span>`
                 : '<span class="badge processing">Processing</span>';
-          const view = `<a class="btn btn-ghost btn-sm" data-view="${d.id}" target="_blank" rel="noopener">View</a>`;
+          const viewBtn = `<button class="btn btn-ghost btn-sm" data-view="${d.id}" data-name="${esc(d.name)}">View</button>`;
           const actions = isAdmin
-            ? `${view} <button class="btn btn-ghost btn-sm" data-del="${d.id}">Remove</button>`
-            : view;
+            ? `${viewBtn} <button class="btn btn-ghost btn-sm" data-del="${d.id}">Remove</button>`
+            : viewBtn;
           return `<tr>
             <td><strong>${esc(d.name)}</strong><br />
-              <span style="font-size:0.75rem; color:var(--ink-faint);">v${d.version} · ${esc(d.category)} · by ${esc(d.uploadedBy)}</span>
+              <span style="font-size:0.75rem; color:var(--ink-faint);">v${d.version} · ${esc(d.category)}</span>
             </td>
-            <td>${d.chunkCount || 0} sections</td>
+            <td>${d.chunkCount || 0}</td>
             <td>${badge}</td>
             <td>${actions}</td>
           </tr>`;
         })
         .join('');
       list.innerHTML = `<table class="data">
-          <thead><tr><th>Document</th><th>Sections</th><th>Status</th>${isAdmin ? '<th></th>' : ''}</tr></thead>
+          <thead><tr><th>Document</th><th>Sections</th><th>Status</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
         </table>`;
+
+      // View button: loads content into the preview panel (side-by-side).
+      list.querySelectorAll('[data-view]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          previewTitle.textContent = b.dataset.name;
+          previewBody.textContent = 'Loading document...';
+          previewPanel.style.display = 'block';
+          try {
+            const API_BASE = window.ASSISAI_API_BASE || '';
+            const res = await fetch(`${API_BASE}/api/documents/${b.dataset.view}/download?token=${encodeURIComponent(API.token)}`);
+            if (!res.ok) throw new Error('Could not load document.');
+            const text = await res.text();
+            previewBody.textContent = text;
+          } catch (err) {
+            previewBody.innerHTML = `<div class="notice error">${esc(err.message)}</div>`;
+          }
+        })
+      );
 
       if (isAdmin) {
         list.querySelectorAll('[data-del]').forEach((b) =>
@@ -102,13 +130,6 @@
           })
         );
       }
-      // "View" opens the original file so users can verify answers against it.
-      // Cross-origin (Firebase frontend -> Render API) can't send headers, so
-      // the session token is passed as a query param the backend accepts.
-      const API_BASE = window.ASSISAI_API_BASE || '';
-      list.querySelectorAll('[data-view]').forEach((a) => {
-        a.href = `${API_BASE}/api/documents/${a.dataset.view}/download?token=${encodeURIComponent(API.token)}`;
-      });
     } catch (err) {
       list.innerHTML = `<div class="notice error">${esc(err.message)}</div>`;
     }

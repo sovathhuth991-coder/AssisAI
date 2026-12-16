@@ -615,8 +615,23 @@ table.data tr:last-child td { border-bottom: none; }
   .msg { max-width: 92%; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+/* ---------- Docs split view ---------- */
+
+.docs-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+.docs-split .panel { margin-bottom: 0; }
+#previewPanel {
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--paper-deep);
+}
+
+@media (max-width: 860px) {
+  .docs-split { grid-template-columns: 1fr; }
 }
 
 /* ============================================================
